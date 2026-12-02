@@ -104,6 +104,14 @@ def predict_task(model, client):
     return predict_client(model, client)
 
 
+@task(name="Lancer l'API FastAPI")
+def run_api():
+    subprocess.run(
+        [sys.executable, "-m", "uvicorn", "app:app", "--reload", "--host", "0.0.0.0", "--port", "8000"],
+        check=True,
+    )
+
+
 # ====================== FLOWS ======================
 
 
@@ -150,6 +158,11 @@ def all_flow():
     predict_task(model, CLIENT_EXEMPLE)
 
 
+@flow(name="api", log_prints=True)
+def api_flow():
+    run_api()
+
+
 # ====================== LANCEMENT ======================
 
 if __name__ == "__main__":
@@ -157,7 +170,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--flow",
         required=True,
-        choices=["all", "train", "entrainement", "evaluate", "code", "predict"],
+        choices=["all", "train", "entrainement", "evaluate", "code", "predict", "api"],
         help="Flow à exécuter",
     )
     args = parser.parse_args()
@@ -172,3 +185,5 @@ if __name__ == "__main__":
         code_flow()
     elif args.flow == "predict":
         predict_flow()
+    elif args.flow == "api":
+        api_flow()
