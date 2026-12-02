@@ -5,6 +5,18 @@ from sklearn.preprocessing import LabelEncoder
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix
 
+import mlflow
+import mlflow.sklearn
+
+MLFLOW_TRACKING_URI = "http://127.0.0.1:5000"
+MLFLOW_EXPERIMENT = "Churn_Prediction"
+
+
+def setup_mlflow():
+    """Configure MLflow : serveur de suivi + nom de l'expérience."""
+    mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+    mlflow.set_experiment(MLFLOW_EXPERIMENT)
+
 
 def prepare_data(path="Churn_Modelling.csv"):
     """Charger et prétraiter les données."""
@@ -22,26 +34,44 @@ def prepare_data(path="Churn_Modelling.csv"):
 
 
 def train_model(x_train, y_train):
-    """Entraîner le modèle."""
-    model = RandomForestClassifier(n_estimators=100, random_state=42)
+    """Entraîner le modèle et l'enregistrer dans MLflow."""
+    setup_mlflow()
+    params = {"n_estimators": 100, "random_state": 42}
+
+    mlflow.start_run(run_name="RandomForest")
+    mlflow.log_param("n_estimators", params["n_estimators"])
+    mlflow.log_param("random_state", params["random_state"])
+
+    model = RandomForestClassifier(**params)
     model.fit(x_train, y_train)
+
+    mlflow.sklearn.log_model(
+        model,
+        name="random_forest_model",
+        serialization_format=mlflow.sklearn.SERIALIZATION_FORMAT_CLOUDPICKLE,
+    )
     print("Modèle entraîné")
     return model
 
 
 def evaluate_model(model, x_test, y_test):
-    """Évaluer les performances."""
+    """Évaluer les performances et les enregistrer dans MLflow."""
+    setup_mlflow()
     y_pred = model.predict(x_test)
     accuracy = accuracy_score(y_test, y_pred)
     print("Accuracy :", accuracy * 100)
     print("Matrice de confusion :")
     print(confusion_matrix(y_test, y_pred))
+
+    mlflow.log_metric("accuracy", accuracy)
+    mlflow.end_run()
     return accuracy
 
 
 def save_model(model, filename="classifier.joblib"):
     """Sauvegarder le modèle."""
     joblib.dump(model, filename)
+    mlflow.log_artifact(filename)
     print("Modèle sauvegardé dans", filename)
 
 

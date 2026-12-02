@@ -107,7 +107,26 @@ def predict_task(model, client):
 @task(name="Lancer l'API FastAPI")
 def run_api():
     subprocess.run(
-        [sys.executable, "-m", "uvicorn", "app:app", "--reload", "--host", "0.0.0.0", "--port", "8000"],
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app:app",
+            "--reload",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "8000",
+        ],
+        check=True,
+    )
+
+
+@task(name="Lancer l'interface MLflow")
+def run_mlflow_ui():
+    subprocess.run(
+        [sys.executable, "-m", "mlflow", "ui", "--backend-store-uri", "sqlite:///mlflow.db",
+         "--host", "0.0.0.0", "--port", "5000"],
         check=True,
     )
 
@@ -163,6 +182,11 @@ def api_flow():
     run_api()
 
 
+@flow(name="mlflow", log_prints=True)
+def mlflow_flow():
+    run_mlflow_ui()
+
+
 # ====================== LANCEMENT ======================
 
 if __name__ == "__main__":
@@ -170,7 +194,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--flow",
         required=True,
-        choices=["all", "train", "entrainement", "evaluate", "code", "predict", "api"],
+        choices=["all", "train", "entrainement", "evaluate", "code", "predict", "api", "mlflow"],
         help="Flow à exécuter",
     )
     args = parser.parse_args()
@@ -187,3 +211,5 @@ if __name__ == "__main__":
         predict_flow()
     elif args.flow == "api":
         api_flow()
+    elif args.flow == "mlflow":
+        mlflow_flow()
