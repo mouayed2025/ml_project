@@ -71,6 +71,10 @@ def predict(features: ClientFeatures):
             features.EstimatedSalary,
         ]
         prediction = predict_client(model, client)
-        return {"prediction": int(prediction)}
+        if prediction == 1:
+            message = "Le client va QUITTER la banque"
+        else:
+            message = "Le client va RESTER dans la banque"
+        return {"prediction": int(prediction), "message": message}
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Erreur lors de la prédiction : {e}")
