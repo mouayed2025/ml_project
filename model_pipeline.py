@@ -18,6 +18,23 @@ def setup_mlflow():
     mlflow.set_experiment(MLFLOW_EXPERIMENT)
 
 
+from datetime import datetime, timezone
+from elasticsearch import Elasticsearch
+
+ES_URL = "http://localhost:9200"
+ES_INDEX = "mlflow-metrics"
+
+
+def send_to_elasticsearch(document):
+    """Envoie un document JSON dans l'index Elasticsearch."""
+    try:
+        es = Elasticsearch(ES_URL)
+        es.index(index=ES_INDEX, document=document)
+        print("Données envoyées à Elasticsearch")
+    except Exception as e:
+        print(f"Elasticsearch indisponible : {e}")
+
+
 def prepare_data(path="Churn_Modelling.csv"):
     """Charger et prétraiter les données."""
     df = pd.read_csv(path)
@@ -64,6 +81,21 @@ def evaluate_model(model, x_test, y_test):
     print(confusion_matrix(y_test, y_pred))
 
     mlflow.log_metric("accuracy", accuracy)
+    run = mlflow.active_run()
+    infos = mlflow.get_run(run.info.run_id)
+    send_to_elasticsearch({
+        "@timestamp": datetime.now(timezone.utc).isoformat(),
+        "type": "evaluation",
+        "run_id": run.info.run_id,
+        "run_name": run.info.run_name,
+        "experiment_id": run.info.experiment_id,
+        "experiment_name": MLFLOW_EXPERIMENT,
+        "status": "FINISHED",
+        "metric_accuracy": accuracy,
+        "param_n_estimators": infos.data.params.get("n_estimators"),
+        "params": infos.data.params,
+        "metrics": {"accuracy": accuracy},
+    })
     mlflow.end_run()
     return accuracy
 
@@ -101,4 +133,9 @@ def predict_client(model, client):
         print("Résultat : le client va PARTIR")
     else:
         print("Résultat : le client va RESTER")
+    send_to_elasticsearch({
+        "@timestamp": datetime.now(timezone.utc).isoformat(),
+        "type": "prediction",
+        "metric_prediction": int(prediction),
+    })
     return prediction

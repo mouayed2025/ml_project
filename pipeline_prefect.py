@@ -16,6 +16,9 @@ from main import (
 
 # Fichiers du projet uniquement (évite de scanner venv/)
 PROJECT_FILES = ["main.py", "model_pipeline.py", "pipeline_prefect.py"]
+DOCKER_IMAGE = "mouayed_moudhaffer_4ds8_mlops"
+DOCKER_HUB_IMAGE = "mouayed20/mouayed_moudhaffer_4ds8_mlops:latest"
+DOCKER_CONTAINER = "churn_api"
 
 # Client exemple : CreditScore, Gender, Age, Tenure, Balance,
 # NumOfProducts, HasCrCard, IsActiveMember, EstimatedSalary
@@ -125,9 +128,47 @@ def run_api():
 @task(name="Lancer l'interface MLflow")
 def run_mlflow_ui():
     subprocess.run(
-        [sys.executable, "-m", "mlflow", "ui", "--backend-store-uri", "sqlite:///mlflow.db",
-         "--host", "0.0.0.0", "--port", "5000"],
+        [
+            sys.executable,
+            "-m",
+            "mlflow",
+            "ui",
+            "--backend-store-uri",
+            "sqlite:///mlflow.db",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "5000",
+        ],
         check=True,
+    )
+
+
+@task(name="Construire l'image Docker")
+def docker_build():
+    run_command(["docker", "build", "-t", DOCKER_IMAGE, "."])
+
+
+@task(name="Pousser l'image sur Docker Hub")
+def docker_push():
+    run_command(["docker", "tag", DOCKER_IMAGE, DOCKER_HUB_IMAGE])
+    run_command(["docker", "push", DOCKER_HUB_IMAGE])
+
+
+@task(name="Lancer le conteneur Docker")
+def docker_run():
+    run_command(["docker", "rm", "-f", DOCKER_CONTAINER], fail_on_error=False)
+    run_command(
+        [
+            "docker",
+            "run",
+            "-d",
+            "-p",
+            "8000:8000",
+            "--name",
+            DOCKER_CONTAINER,
+            DOCKER_HUB_IMAGE,
+        ]
     )
 
 
@@ -187,6 +228,13 @@ def mlflow_flow():
     run_mlflow_ui()
 
 
+@flow(name="cd", log_prints=True)
+def cd_flow():
+    docker_build()
+    docker_push()
+    docker_run()
+
+
 # ====================== LANCEMENT ======================
 
 if __name__ == "__main__":
@@ -194,7 +242,17 @@ if __name__ == "__main__":
     parser.add_argument(
         "--flow",
         required=True,
-        choices=["all", "train", "entrainement", "evaluate", "code", "predict", "api", "mlflow"],
+        choices=[
+            "all",
+            "train",
+            "entrainement",
+            "evaluate",
+            "code",
+            "predict",
+            "api",
+            "mlflow",
+            "cd",
+        ],
         help="Flow à exécuter",
     )
     args = parser.parse_args()
@@ -213,3 +271,5 @@ if __name__ == "__main__":
         api_flow()
     elif args.flow == "mlflow":
         mlflow_flow()
+    elif args.flow == "cd":
+        cd_flow()
